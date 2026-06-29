@@ -1,0 +1,51 @@
+services:
+
+  app:
+    build: ./backend
+    ports:
+    - "8082:8082"
+    environment:
+    - PORT=8082
+    - DB_HOST=postgres       
+    - DB_PORT=5432
+    - DB_USER=neitman        
+    - DB_PASSWORD=db_cua_nam 
+    - DB_NAME=goshop
+    - JWT_SECRET=khoa_sieu_cap_bi_mat
+    depends_on:
+      postgres:
+        condition: service_healthy 
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: neitman
+      POSTGRES_PASSWORD: db_cua_nam
+      POSTGRES_DB: goshop
+
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neitman -d goshop"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: authentication-redis
+    ports:
+      - "6379:6379" 
+    volumes:
+      - redis_data:/data
+    restart: always    
+
+  adminer:
+    image: adminer
+    container_name: adminer
+    restart: always
+    ports:
+      - 8080:8080
+volumes:
+  pgdata:
+  redis_data:
