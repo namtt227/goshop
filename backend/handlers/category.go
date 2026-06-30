@@ -6,8 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"goshop/models"
-	"goshop/utils"
+	"goshop/backend/models"
+	"goshop/backend/utils"
 )
 
 type CategoryHandler struct{ db *gorm.DB }

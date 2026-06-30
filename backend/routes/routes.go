@@ -4,12 +4,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"goshop/handlers"
-	"goshop/middleware"
+	"goshop/backend/kafka"
+	"goshop/backend/handlers"
+	"goshop/backend/middleware"
 )
 
-func SetupRoutes(r *gin.Engine, db *gorm.DB) {
-	authH := handlers.NewAuthHandler(db)
+func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer) {
+	authH := handlers.NewAuthHandler(db, producer)  // truyền producer vào AuthHandler
 	catH := handlers.NewCategoryHandler(db)
 	prodH := handlers.NewProductHandler(db)
 	cartH := handlers.NewCartHandler(db)

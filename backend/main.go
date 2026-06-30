@@ -1,6 +1,7 @@
 package main
 
 import (
+	
 	"log"
 	"os"
 
@@ -8,8 +9,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
-	"goshop/config"
-	"goshop/routes"
+	"goshop/backend/config"
+	"goshop/backend/kafka"
+	"goshop/backend/routes"
 )
 
 func main() {
@@ -29,8 +31,8 @@ func main() {
 		AllowCredentials: true,
 	}))
 
-	routes.SetupRoutes(r, db)
-
+	producer := kafka.NewProducer(config.LoadKafkaConfig())
+	routes.SetupRoutes(r, db, producer)              // truyền producer vào SetupRoutes
 	port := os.Getenv("PORT")
 	log.Printf("GoShop API running on http://localhost:%s/api/v1", port)
 	r.Run(":" + port)

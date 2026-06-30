@@ -1,19 +1,26 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
-	"goshop/models"
-	"goshop/utils"
+	"goshop/backend/kafka"
+	"goshop/backend/models"
+	"goshop/backend/utils"
 )
 
-type AuthHandler struct{ db *gorm.DB }
+type AuthHandler struct {
+	db            *gorm.DB
+	kafkaProducer *kafka.Producer // thêm dòng này
+}
 
-func NewAuthHandler(db *gorm.DB) *AuthHandler { return &AuthHandler{db} }
+func NewAuthHandler(db *gorm.DB, producer *kafka.Producer) *AuthHandler { // thêm producer
+	return &AuthHandler{db: db, kafkaProducer: producer}
+}
 
 // POST /auth/register
 func (h *AuthHandler) Register(c *gin.Context) {
@@ -29,7 +36,6 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 
-	// Check email đã tồn tại chưa
 	var existing models.User
 	if err := h.db.Where("email = ?", input.Email).First(&existing).Error; err == nil {
 		utils.Fail(c, http.StatusConflict, "Email already registered")
@@ -51,9 +57,17 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		Role:     models.RoleUser,
 	}
 	if err := h.db.Create(&user).Error; err != nil {
+		log.Printf("Failed to create user: %v", err)
 		utils.Fail(c, http.StatusInternalServerError, "Failed to create user")
 		return
 	}
+
+	// Gửi event Kafka sau khi tạo user thành công
+	go h.kafkaProducer.PublishUserRegistered(kafka.UserRegisteredEvent{
+		UserID: user.ID,
+		Name:   user.Name,
+		Email:  user.Email,
+	})
 
 	token, _ := utils.GenerateToken(user.ID, user.Email, string(user.Role))
 	utils.OK(c, http.StatusCreated, "Registered successfully", gin.H{
@@ -62,7 +76,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	})
 }
 
-// POST /auth/login
+// POST /auth/login — giữ nguyên
 func (h *AuthHandler) Login(c *gin.Context) {
 	var input struct {
 		Email    string `json:"email" binding:"required,email"`
@@ -91,7 +105,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	})
 }
 
-// GET /auth/me
+// GET /auth/me — giữ nguyên
 func (h *AuthHandler) Me(c *gin.Context) {
 	userID, _ := c.Get("userID")
 	var user models.User
@@ -102,7 +116,7 @@ func (h *AuthHandler) Me(c *gin.Context) {
 	utils.OK(c, http.StatusOK, "", user)
 }
 
-// PUT /auth/me
+// PUT /auth/me — giữ nguyên
 func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 	userID, _ := c.Get("userID")
 	var input struct {

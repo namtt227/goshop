@@ -1,30 +1,31 @@
-services:
+version: '3.8'
 
-  app:
-    build: ./backend
-    ports:
-    - "8082:8082"
-    environment:
-    - PORT=8082
-    - DB_HOST=postgres       
-    - DB_PORT=5432
-    - DB_USER=neitman        
-    - DB_PASSWORD=db_cua_nam 
-    - DB_NAME=goshop
-    - JWT_SECRET=khoa_sieu_cap_bi_mat
-    depends_on:
-      postgres:
-        condition: service_healthy 
+services:
+  # app:
+  #   build: ./backend
+  #   env_file: ./backend/.env
+  #   ports:
+  #     - "8082:8082"
+  #   environment:
+  #     - PORT=8082
+  #     - DB_HOST=postgres       
+  #     - DB_PORT=5432
+  #     - DB_USER=neitman        
+  #     - DB_PASSWORD=db_cua_nam 
+  #     - DB_NAME=goshop
+  #     - JWT_SECRET=khoa_sieu_cap_bi_mat
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy 
 
   postgres:
     image: postgres:16-alpine
+    ports:
+      - "5432:5432" 
     environment:
       POSTGRES_USER: neitman
       POSTGRES_PASSWORD: db_cua_nam
       POSTGRES_DB: goshop
-
-    volumes:
-      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U neitman -d goshop"]
       interval: 5s
@@ -36,8 +37,6 @@ services:
     container_name: authentication-redis
     ports:
       - "6379:6379" 
-    volumes:
-      - redis_data:/data
     restart: always    
 
   adminer:
@@ -45,7 +44,52 @@ services:
     container_name: adminer
     restart: always
     ports:
-      - 8080:8080
-volumes:
-  pgdata:
-  redis_data:
+      - "8080:8080"
+
+  # ── EMAIL SERVICE ĐÃ ĐỔI ĐỂ ĐỢI KAFKA KRAFT ─────────
+  email-service:
+    build: ./email-service
+    container_name: goshop-email-service
+    env_file: .env
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── KAFKA KRAFT (TỰ CHẠY ĐỘC LẬP) ───────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: goshop-kafka
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT'
+      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:9092'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:29093'
+      KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk' # Mã định danh cụm ngẫu nhiên
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists --topic user.registered --partitions 1 --replication-factor 1 && echo 'Topic user.registered created'"
+    restart: "no"

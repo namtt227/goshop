@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"goshop/utils"
+	"goshop/backend/utils"
 )
 
 func AuthRequired() gin.HandlerFunc {

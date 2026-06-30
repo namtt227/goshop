@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"goshop/models"
+	"goshop/backend/models"
 )
 
 func ConnectDB() *gorm.DB {
@@ -22,6 +22,7 @@ func ConnectDB() *gorm.DB {
 		getEnv("DB_NAME", "goshop"),
 		getEnv("DB_PORT", "5432"),
 	)
+	fmt.Println("Connecting to database with DSN:", dsn) // Debugging line
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),
