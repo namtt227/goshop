@@ -1,0 +1,9 @@
+version: "3"
+agent:
+  authtoken: 3Fve75Fe1YqCxk9XvD3w5NrJFbo_2uwNB3XEaAcF62bxm5YZM
+  web_addr: 0.0.0.0:4040
+tunnels:
+  frontend_tunnel:
+    proto: http
+    addr: host.docker.internal:5173
+    

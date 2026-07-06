@@ -5,23 +5,38 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
-
+	"goshop/backend/cache"
 	"goshop/backend/models"
+	"goshop/backend/search"
 	"goshop/backend/utils"
 )
 
-type ProductHandler struct{ db *gorm.DB }
+type ProductHandler struct {
+	db          *gorm.DB
+	esClient    *search.Client
+	redisClient *redis.Client
+}
 
-func NewProductHandler(db *gorm.DB) *ProductHandler { return &ProductHandler{db} }
+func NewProductHandler(db *gorm.DB, esClient *search.Client, redisClient *redis.Client) *ProductHandler {
+	return &ProductHandler{db: db, esClient: esClient, redisClient: redisClient}
+}
 
 // GET /products?search=&category_id=&min_price=&max_price=&page=&limit=
 func (h *ProductHandler) List(c *gin.Context) {
-	var products []models.Product
-
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
 	offset := (page - 1) * limit
+	key := "products:list:" + c.Request.URL.RawQuery
+
+	var payload gin.H
+	if cache.GetJSON(c.Request.Context(), h.redisClient, key, &payload) {
+		utils.OK(c, http.StatusOK, "", payload)
+		return
+	}
+
+	var products []models.Product
 
 	query := h.db.Model(&models.Product{}).Preload("Category")
 
@@ -42,21 +57,31 @@ func (h *ProductHandler) List(c *gin.Context) {
 	query.Count(&total)
 	query.Offset(offset).Limit(limit).Find(&products)
 
-	utils.OK(c, http.StatusOK, "", gin.H{
+	payload = gin.H{
 		"products": products,
 		"total":    total,
 		"page":     page,
 		"limit":    limit,
-	})
+	}
+	cache.SetJSON(c.Request.Context(), h.redisClient, key, payload, cache.CatalogTTL)
+	utils.OK(c, http.StatusOK, "", payload)
 }
 
 // GET /products/:id
 func (h *ProductHandler) Get(c *gin.Context) {
+	key := "products:" + c.Param("id")
 	var product models.Product
+
+	if cache.GetJSON(c.Request.Context(), h.redisClient, key, &product) {
+		utils.OK(c, http.StatusOK, "", product)
+		return
+	}
+
 	if err := h.db.Preload("Category").First(&product, c.Param("id")).Error; err != nil {
 		utils.Fail(c, http.StatusNotFound, "Product not found")
 		return
 	}
+	cache.SetJSON(c.Request.Context(), h.redisClient, key, product, cache.CatalogTTL)
 	utils.OK(c, http.StatusOK, "", product)
 }
 
@@ -95,6 +120,8 @@ func (h *ProductHandler) Create(c *gin.Context) {
 		return
 	}
 	h.db.Preload("Category").First(&product, product.ID)
+	cache.DeleteByPattern(c.Request.Context(), h.redisClient, "products:*")
+	cache.DeleteByPattern(c.Request.Context(), h.redisClient, "categories:*")
 	utils.OK(c, http.StatusCreated, "Product created", product)
 }
 
@@ -117,6 +144,8 @@ func (h *ProductHandler) Update(c *gin.Context) {
 	c.ShouldBindJSON(&input)
 	h.db.Model(&product).Updates(input)
 	h.db.Preload("Category").First(&product, product.ID)
+	cache.DeleteByPattern(c.Request.Context(), h.redisClient, "products:*")
+	cache.DeleteByPattern(c.Request.Context(), h.redisClient, "categories:*")
 	utils.OK(c, http.StatusOK, "Product updated", product)
 }
 
@@ -128,5 +157,7 @@ func (h *ProductHandler) Delete(c *gin.Context) {
 		return
 	}
 	h.db.Delete(&product)
+	cache.DeleteByPattern(c.Request.Context(), h.redisClient, "products:*")
+	cache.DeleteByPattern(c.Request.Context(), h.redisClient, "categories:*")
 	utils.OK(c, http.StatusOK, "Product deleted", nil)
 }

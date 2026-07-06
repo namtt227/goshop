@@ -2,21 +2,23 @@ package routes
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
-
-	"goshop/backend/kafka"
 	"goshop/backend/handlers"
+	"goshop/backend/kafka"
 	"goshop/backend/middleware"
+	"goshop/backend/search"
 )
 
-func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer) {
-	authH := handlers.NewAuthHandler(db, producer)  // truyền producer vào AuthHandler
-	catH := handlers.NewCategoryHandler(db)
-	prodH := handlers.NewProductHandler(db)
+func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer, esClient *search.Client, redisClient *redis.Client) {
+	authH := handlers.NewAuthHandler(db, producer)
+	catH := handlers.NewCategoryHandler(db, redisClient)
+	prodH := handlers.NewProductHandler(db, esClient, redisClient)
 	cartH := handlers.NewCartHandler(db)
 	orderH := handlers.NewOrderHandler(db)
 	userH := handlers.NewUserHandler(db)
-
+	searchH := handlers.NewSearchHandler(esClient)
+	chatH := handlers.NewChatHandler()
 	api := r.Group("/api/v1")
 
 	// ── Auth ─────────────────────────────────────────────
@@ -33,8 +35,12 @@ func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer) {
 	api.GET("/categories/:id", catH.Get)
 
 	// ── Products (public read, admin write) ───────────────
+	api.GET("/products/search", searchH.SearchProducts)
 	api.GET("/products", prodH.List)
 	api.GET("/products/:id", prodH.Get)
+
+	// Chat assistant (Gemini when configured, fixed response fallback)
+	api.POST("/chat", chatH.Send)
 
 	// ── Cart (auth required) ──────────────────────────────
 	cart := api.Group("/cart", middleware.AuthRequired())
