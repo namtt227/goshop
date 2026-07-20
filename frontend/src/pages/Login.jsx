@@ -67,6 +67,12 @@ export default function Login() {
       </form>
 
       <p className="text-sm text-ink-soft mt-6 text-center">
+        <Link to="/forgot-password" className="text-amber-dark font-medium hover:underline">
+          Quên mật khẩu?
+        </Link>
+      </p>
+
+      <p className="text-sm text-ink-soft mt-3 text-center">
         Chưa có tài khoản?{" "}
         <Link to="/register" className="text-amber-dark font-medium hover:underline">
           Đăng ký

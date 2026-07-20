@@ -7,18 +7,18 @@ import (
 	"goshop/backend/handlers"
 	"goshop/backend/kafka"
 	"goshop/backend/middleware"
-	"goshop/backend/search"
 )
 
-func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer, esClient *search.Client, redisClient *redis.Client) {
+func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer, redisClient *redis.Client) {
 	authH := handlers.NewAuthHandler(db, producer)
 	catH := handlers.NewCategoryHandler(db, redisClient)
-	prodH := handlers.NewProductHandler(db, esClient, redisClient)
+	prodH := handlers.NewProductHandler(db, redisClient)
 	cartH := handlers.NewCartHandler(db)
 	orderH := handlers.NewOrderHandler(db)
 	userH := handlers.NewUserHandler(db)
-	searchH := handlers.NewSearchHandler(esClient)
+	searchH := handlers.NewSearchHandler(db)
 	chatH := handlers.NewChatHandler()
+	paymentH := handlers.NewPaymentHandler(db)
 	api := r.Group("/api/v1")
 
 	// ── Auth ─────────────────────────────────────────────
@@ -26,6 +26,9 @@ func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer, esClient 
 	{
 		auth.POST("/register", authH.Register)
 		auth.POST("/login", authH.Login)
+		auth.POST("/forgot-password", authH.ForgotPassword)
+		auth.POST("/verify-otp", authH.VerifyOTP)
+		auth.POST("/reset-password", authH.ResetPassword)
 		auth.GET("/me", middleware.AuthRequired(), authH.Me)
 		auth.PUT("/me", middleware.AuthRequired(), authH.UpdateProfile)
 	}
@@ -59,6 +62,14 @@ func SetupRoutes(r *gin.Engine, db *gorm.DB, producer *kafka.Producer, esClient 
 		orders.GET("", orderH.ListMine)
 		orders.GET("/:id", orderH.Get)
 		orders.PATCH("/:id/cancel", orderH.Cancel)
+	}
+
+	// ── Payment ───────────────────────────────────────────
+	payment := api.Group("/payment")
+	{
+		payment.POST("/vnpay-url", middleware.AuthRequired(), paymentH.CreateVNPayURL)
+		payment.GET("/vnpay-return", paymentH.VNPayReturn)
+		payment.GET("/vnpay-ipn", paymentH.VNPayIPN)
 	}
 
 	// ── Admin ─────────────────────────────────────────────

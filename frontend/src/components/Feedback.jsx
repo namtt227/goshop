@@ -47,3 +47,12 @@ export function ErrorBanner({ message }) {
     </div>
   );
 }
+
+export function SuccessBanner({ message }) {
+  if (!message) return null;
+  return (
+    <div className="rounded-md border border-teal/30 bg-teal/10 text-teal-dark text-sm px-4 py-3">
+      {message}
+    </div>
+  );
+}

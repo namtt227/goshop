@@ -1,6 +1,9 @@
 package config
 
-import "os"
+import (
+	"os"
+	"strings"
+)
 
 type KafkaConfig struct {
 	Brokers []string
@@ -8,8 +11,17 @@ type KafkaConfig struct {
 }
 
 func LoadKafkaConfig() KafkaConfig {
+	brokers := os.Getenv("KAFKA_BROKERS")
+	if brokers == "" {
+		if os.Getenv("DOCKERIZED") == "true" {
+			brokers = "kafka:9092"
+		} else {
+			brokers = "localhost:9092"
+		}
+	}
+
 	return KafkaConfig{
-		Brokers: []string{os.Getenv("KAFKA_BROKERS")},
+		Brokers: strings.Split(brokers, ","),
 		Topic:   "user.registered",
 	}
 }

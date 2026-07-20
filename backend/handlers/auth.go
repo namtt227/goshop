@@ -3,6 +3,7 @@ package handlers
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -141,4 +142,121 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 		Address: input.Address,
 	})
 	utils.OK(c, http.StatusOK, "Profile updated", user)
+}
+
+func (h *AuthHandler) ForgotPassword(c *gin.Context) {
+	var input struct {
+		Email string `json:"email" binding:"required,email"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		utils.Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var user models.User
+	if err := h.db.Where("email = ?", input.Email).First(&user).Error; err != nil {
+		utils.Fail(c, http.StatusNotFound, "Email not registered")
+		return
+	}
+
+	otp := utils.GenerateOTP()
+	otpHash, _ := bcrypt.GenerateFromPassword([]byte(otp), bcrypt.DefaultCost)
+
+	if err := h.db.Where("email = ?", input.Email).Delete(&models.PasswordResetToken{}).Error; err != nil {
+		log.Printf("Failed to clear old reset tokens for %s: %v", input.Email, err)
+	}
+
+	token := models.PasswordResetToken{
+		OTPHash:   string(otpHash),
+		Email:     input.Email,
+		ExpiresAt: utils.Now().Add(15 * time.Minute),
+	}
+	if err := h.db.Create(&token).Error; err != nil {
+		log.Printf("Failed to create password reset token for %s: %v", input.Email, err)
+		utils.Fail(c, http.StatusInternalServerError, "Failed to create password reset token")
+		return
+	}
+
+	if h.kafkaProducer != nil {
+		go h.kafkaProducer.PublishPasswordReset(kafka.PasswordResetEvent{
+			Email: input.Email,
+			OTP:   otp,
+		})
+	}
+
+	utils.OK(c, http.StatusOK, "Password reset OTP sent to email", gin.H{"email": input.Email})
+}
+
+func (h *AuthHandler) VerifyOTP(c *gin.Context) {
+	var input struct {
+		Email string `json:"email" binding:"required,email"`
+		OTP   string `json:"otp" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		utils.Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var token models.PasswordResetToken
+	if err := h.db.Where("email = ?", input.Email).Order("created_at desc").First(&token).Error; err != nil {
+		utils.Fail(c, http.StatusNotFound, "No pending password reset request found")
+		return
+	}
+
+	if token.Used || token.ExpiresAt.Before(utils.Now()) {
+		utils.Fail(c, http.StatusBadRequest, "OTP is expired or already used")
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(token.OTPHash), []byte(input.OTP)); err != nil {
+		utils.Fail(c, http.StatusUnauthorized, "Invalid OTP")
+		return
+	}
+
+	utils.OK(c, http.StatusOK, "OTP verified successfully", gin.H{"email": input.Email})
+}
+
+func (h *AuthHandler) ResetPassword(c *gin.Context) {
+	var input struct {
+		Email       string `json:"email" binding:"required,email"`
+		OTP         string `json:"otp" binding:"required"`
+		NewPassword string `json:"new_password" binding:"required,min=6"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		utils.Fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var token models.PasswordResetToken
+	if err := h.db.Where("email = ?", input.Email).Order("created_at desc").First(&token).Error; err != nil {
+		utils.Fail(c, http.StatusNotFound, "No pending password reset request found")
+		return
+	}
+
+	if token.Used || token.ExpiresAt.Before(utils.Now()) {
+		utils.Fail(c, http.StatusBadRequest, "OTP is expired or already used")
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(token.OTPHash), []byte(input.OTP)); err != nil {
+		utils.Fail(c, http.StatusUnauthorized, "Invalid OTP")
+		return
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(input.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		utils.Fail(c, http.StatusInternalServerError, "Failed to hash password")
+		return
+	}
+
+	if err := h.db.Model(&models.User{}).Where("email = ?", input.Email).Update("password", string(hashed)).Error; err != nil {
+		utils.Fail(c, http.StatusInternalServerError, "Failed to update password")
+		return
+	}
+
+	if err := h.db.Model(&token).Update("used", true).Error; err != nil {
+		log.Printf("Failed to mark reset token as used for %s: %v", input.Email, err)
+	}
+
+	utils.OK(c, http.StatusOK, "Password reset successfully", nil)
 }

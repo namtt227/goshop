@@ -84,8 +84,9 @@ func (h *ChatHandler) Send(c *gin.Context) {
 	}
 
 	if os.Getenv("GEMINI_API_KEY") == "" {
+		reply := fixedReply(message)
 		utils.OK(c, http.StatusOK, "Fixed response", chatResponse{
-			Reply:  "không có API key, vui lòng thử lại sau",
+			Reply:  reply,
 			Source: "fixed",
 		})
 		return
@@ -93,8 +94,9 @@ func (h *ChatHandler) Send(c *gin.Context) {
 
 	reply, err := h.askGemini(c.Request.Context(), message)
 	if err != nil {
+		reply = fixedReply(message)
 		utils.OK(c, http.StatusOK, "Fixed response", chatResponse{
-			Reply:  "lỗi, vui lòng thử lại sau",
+			Reply:  reply,
 			Source: "fixed",
 		})
 		return

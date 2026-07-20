@@ -7,6 +7,15 @@ export const authApi = {
   login: (payload) => client.post("/auth/login", payload),
   // payload: { email, password } -> { token, user }
 
+  forgotPassword: (payload) => client.post("/auth/forgot-password", payload),
+  // payload: { email } -> success message
+
+  verifyOTP: (payload) => client.post("/auth/verify-otp", payload),
+  // payload: { email, otp } -> success message
+
+  resetPassword: (payload) => client.post("/auth/reset-password", payload),
+  // payload: { email, otp, new_password } -> success message
+
   me: () => client.get("/auth/me"),
   // -> user
 

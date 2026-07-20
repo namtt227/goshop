@@ -9,18 +9,16 @@ import (
 	"gorm.io/gorm"
 	"goshop/backend/cache"
 	"goshop/backend/models"
-	"goshop/backend/search"
 	"goshop/backend/utils"
 )
 
 type ProductHandler struct {
 	db          *gorm.DB
-	esClient    *search.Client
 	redisClient *redis.Client
 }
 
-func NewProductHandler(db *gorm.DB, esClient *search.Client, redisClient *redis.Client) *ProductHandler {
-	return &ProductHandler{db: db, esClient: esClient, redisClient: redisClient}
+func NewProductHandler(db *gorm.DB, redisClient *redis.Client) *ProductHandler {
+	return &ProductHandler{db: db, redisClient: redisClient}
 }
 
 // GET /products?search=&category_id=&min_price=&max_price=&page=&limit=

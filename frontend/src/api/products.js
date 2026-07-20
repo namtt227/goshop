@@ -7,7 +7,7 @@ export const productApi = {
 
   get: (id) => client.get(`/products/${id}`),
 
-  // Full-text search qua Elasticsearch: { q, limit? } -> { query, results, total }
+  // Full-text search in PostgreSQL: { q, limit? } -> { query, results, total, matched }
   search: (q, limit = 10) =>
     client.get("/products/search", { params: { q, limit } }),
 };

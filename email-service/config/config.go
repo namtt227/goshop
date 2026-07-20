@@ -1,6 +1,9 @@
 package config
 
-import "os"
+import (
+	"os"
+	"strings"
+)
 
 type Config struct {
 	Kafka KafkaConfig
@@ -9,7 +12,7 @@ type Config struct {
 
 type KafkaConfig struct {
 	Brokers []string
-	Topic   string
+	Topics  []string
 	GroupID string
 }
 
@@ -22,18 +25,21 @@ type EmailConfig struct {
 }
 
 func Load() Config {
+	gmailUser := strings.TrimSpace(os.Getenv("GMAIL_USER"))
+	gmailPass := strings.ReplaceAll(os.Getenv("GMAIL_APP_PASSWORD"), " ", "")
+
 	return Config{
 		Kafka: KafkaConfig{
 			Brokers: []string{os.Getenv("KAFKA_BROKERS")},
-			Topic:   "user.registered",
+			Topics:  []string{"user.registered", "user.password_reset"},
 			GroupID: "email-service-group",
 		},
 		Email: EmailConfig{
 			SMTPHost: "smtp.gmail.com",
 			SMTPPort: "587",
-			Username: os.Getenv("GMAIL_USER"),
-			Password: os.Getenv("GMAIL_APP_PASSWORD"),
-			From:     os.Getenv("GMAIL_USER"),
+			Username: gmailUser,
+			Password: gmailPass,
+			From:     gmailUser,
 		},
 	}
 }

@@ -98,3 +98,12 @@ type OrderItem struct {
 	Quantity  int     `gorm:"not null" json:"quantity"`
 	UnitPrice float64 `gorm:"not null" json:"unit_price"` // snapshot giá lúc mua
 }
+
+type PasswordResetToken struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	OTPHash     string   `gorm:"not null" json:"otp_hash"`
+	Email     string    `gorm:"not null" json:"email"`
+	ExpiresAt time.Time `gorm:"not null" json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
+	Used      bool      `gorm:"default:false" json:"used"`
+}

@@ -41,4 +41,41 @@ func welcomeEmailBody(name string) string {
 </body>
 </html>
 `, name)
-}	
+}
+
+func passwordResetEmailBody(otp string) string {
+	return fmt.Sprintf(`
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 0; }
+    .container { max-width: 600px; margin: 40px auto; background: #ffffff; border-radius: 8px; overflow: hidden; }
+    .header { background-color: #DC2626; padding: 32px; text-align: center; }
+    .header h1 { color: #ffffff; margin: 0; font-size: 28px; }
+    .body { padding: 32px; color: #374151; }
+    .body h2 { color: #111827; }
+    .otp { display: inline-block; margin-top: 16px; padding: 14px 24px; background: #FEE2E2; color: #991B1B; font-size: 28px; font-weight: bold; letter-spacing: 4px; border-radius: 8px; }
+    .footer { padding: 16px 32px; background-color: #F9FAFB; text-align: center; color: #9CA3AF; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🔐 GoShop</h1>
+    </div>
+    <div class="body">
+      <h2>Đổi mật khẩu</h2>
+      <p>Mã OTP của bạn là:</p>
+      <div class="otp">%s</div>
+      <p style="margin-top: 24px;">Mã này có hiệu lực trong 15 phút. Nếu bạn không yêu cầu đổi mật khẩu, vui lòng bỏ qua email này.</p>
+    </div>
+    <div class="footer">
+      © 2024 GoShop. All rights reserved.
+    </div>
+  </div>
+</body>
+</html>
+`, otp)
+}

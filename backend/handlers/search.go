@@ -5,17 +5,18 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
-	"goshop/backend/search"
+	"goshop/backend/models"
 	"goshop/backend/utils"
 )
 
 type SearchHandler struct {
-	esClient *search.Client
+	db *gorm.DB
 }
 
-func NewSearchHandler(esClient *search.Client) *SearchHandler {
-	return &SearchHandler{esClient: esClient}
+func NewSearchHandler(db *gorm.DB) *SearchHandler {
+	return &SearchHandler{db: db}
 }
 
 // GET /api/v1/products/search?q=iphone&limit=10
@@ -26,7 +27,7 @@ func (h *SearchHandler) SearchProducts(c *gin.Context) {
 		return
 	}
 
-	if h.esClient == nil {
+	if h.db == nil {
 		utils.Fail(c, http.StatusServiceUnavailable, "Search is unavailable")
 		return
 	}
@@ -38,15 +39,20 @@ func (h *SearchHandler) SearchProducts(c *gin.Context) {
 		}
 	}
 
-	products, err := h.esClient.SearchProducts(query, limit)
-	if err != nil {
-		utils.Fail(c, http.StatusInternalServerError, "Search failed: "+err.Error())
-		return
+	var products []models.Product
+	searchPattern := "%" + query + "%"
+	searchQuery := h.db.Model(&models.Product{}).Preload("Category").Where("name ILIKE ? OR description ILIKE ?", searchPattern, searchPattern)
+
+	var total int64
+	searchQuery.Count(&total)
+	if limit > 0 {
+		searchQuery.Limit(limit).Find(&products)
 	}
 
 	utils.OK(c, http.StatusOK, "", gin.H{
 		"query":   query,
 		"results": products,
 		"total":   len(products),
+		"matched": total,
 	})
 }

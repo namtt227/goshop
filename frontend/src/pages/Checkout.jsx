@@ -3,6 +3,7 @@ import { useNavigate, Navigate, Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { orderApi } from "../api/orders";
+import { paymentApi } from "../api/payment";
 import { formatVND } from "../utils/format";
 import { ErrorBanner } from "../components/Feedback";
 
@@ -14,9 +15,10 @@ export default function Checkout() {
   const [address, setAddress] = useState(user?.address || "");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState(null);
 
-  if (!items.length) {
+  if (!items.length && !submitted) {
     return <Navigate to="/cart" replace />;
   }
 
@@ -26,11 +28,12 @@ export default function Checkout() {
     setError(null);
     try {
       const order = await orderApi.create({ shipping_address: address, note });
+      setSubmitted(true);
       await clear().catch(() => {});
-      navigate(`/orders/${order.id}`, { replace: true });
+      const { payment_url } = await paymentApi.createVNPayUrl(order.id);
+      window.location.href = payment_url;
     } catch (err) {
       setError(err.message);
-    } finally {
       setSubmitting(false);
     }
   }

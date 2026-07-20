@@ -8,6 +8,7 @@ export default function Register() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({ name: "", email: "", password: "", phone: "", address: "" });
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -17,6 +18,10 @@ export default function Register() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (form.password !== confirmPassword) {
+      setError("Mật khẩu xác nhận không khớp.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -66,6 +71,17 @@ export default function Register() {
             className="mt-1.5 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-ink outline-none"
           />
           <p className="text-xs text-ink-soft mt-1">Tối thiểu 6 ký tự.</p>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-ink">Xác nhận mật khẩu</label>
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className="mt-1.5 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-ink outline-none"
+          />
         </div>
         <div>
           <label className="text-sm font-medium text-ink">Số điện thoại (tuỳ chọn)</label>
